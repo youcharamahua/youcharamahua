@@ -38,7 +38,7 @@ jobs:
             -e GITHUB_REPOSITORY -e GITHUB_ACTIONS -e GITHUB_RUN_ID -e GITHUB_SHA \
             -e INPUT_USER -e INPUT_TOKEN -e INPUT_COMMITTER_TOKEN="$INPUT_TOKEN" \
             -e INPUT_FILENAME=metrics.svg -e INPUT_OUTPUT_ACTION=none \
-            -e INPUT_BASE=activity,repositories -e INPUT_CONFIG_DISPLAY=large \
+            -e INPUT_BASE=, -e INPUT_CONFIG_DISPLAY=large \
             -e INPUT_CONFIG_TIMEZONE=Asia/Shanghai -e TZ=Asia/Shanghai \
             -e INPUT_PLUGIN_LANGUAGES=yes -e INPUT_PLUGIN_LANGUAGES_LIMIT=6 \
             -e INPUT_PLUGIN_LANGUAGES_SECTIONS=most-used \
@@ -54,9 +54,41 @@ jobs:
           export INPUT_USE_PREBUILT_IMAGE=yes INPUT_USE_MOCKED_DATA=no INPUT_CONFIG_OUTPUT=svg INPUT_TEMPLATE=classic
           # Push events still provide timestamps, but no longer include commit arrays.
           sed -i 's/=> payload.commits)/=> payload.commits ?? [])/' source/plugins/habits/index.mjs
-          # Exclude deployment fields that are unavailable to a public read-only token.
-          sed -i '/^ *deployments {/,/^ *}/d; /^ *environments {/,/^ *}/d' source/plugins/base/queries/repositories.graphql
-          sed -i '/failed to retrieve .*repositories after/i\            console.warn(error.message)' source/plugins/base/index.mjs
+          # The habits plugin counts push events, not individual commits.
+          sed -i 's/Commit activity/Push activity/g; s/ commit<%=/ push event<%=/g' source/templates/classic/partials/habits.ejs
+          # A repository-scoped token can undercount owned repositories. Feed Metrics
+          # public REST language byte counts instead of private GraphQL fields.
+          cat >/tmp/public-repos.mjs <<'JS'
+          export async function publicRepos(login) {
+            const get = async path => {
+              const res = await fetch('https://api.github.com/' + path, {
+                headers: {'User-Agent':'github-profile-metrics'}, redirect:'error'
+              })
+              if (!res.ok) throw Error('Public GitHub data unavailable: ' + res.status)
+              return res.json()
+            }
+            const nodes = []
+            const colors = {JavaScript:'#f1e05a', Python:'#3572a5', CSS:'#9059c8', HTML:'#e34c26',
+              TypeScript:'#3178c6', 'Jupyter Notebook':'#da5b0b', TeX:'#3d6117', Java:'#b07219'}
+            for (let page=1; ; page++) {
+              const list = await get('users/'+login+'/repos?type=owner&per_page=100&page='+page)
+              for (const r of list) {
+                if (r.fork || r.private || r.owner.login !== login) continue
+                const sizes = await get('repos/'+r.full_name+'/languages')
+                const edges = Object.entries(sizes).map(([name,size]) => ({
+                  size, node: {name, color: colors[name] || '#8396c8'}
+                }))
+                nodes.push({name:r.name, owner:{login}, languages:{edges}})
+              }
+              if (list.length < 100) break
+            }
+            if (!nodes.some(r => r.languages.edges.length)) throw Error('No public language data')
+            console.log('Public repositories:',nodes.length)
+            return nodes
+          }
+          JS
+          sed -i '/^    \/\/Unique languages/i\    data.user.repositories.nodes = await (await import("/tmp/public-repos.mjs")).publicRepos(login)' source/plugins/languages/index.mjs
+          sed -i '/^      \/\/Shared options/i\      data.base = {}' source/plugins/base/index.mjs
           exec node /metrics/source/app/action/index.mjs
           METRICS
       - name: Collect the three generated images
