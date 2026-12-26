@@ -93,7 +93,28 @@ jobs:
           METRICS
       - name: Collect the three generated images
         run: |
-          cp renders/metrics.svg dist/metrics.svg
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          svg = Path("renders/metrics.svg").read_text()
+          root = ElementTree.fromstring(svg)
+          height = int(root.get("height"))
+          css = """
+          .chart-bars .entry .value { font-size: 10px }
+          @media (prefers-color-scheme: dark) {
+            svg, .chart-bars .entry { color: #c3cde1 }
+            h2, h3 { color: #9fbdfb }
+          }
+          @media (prefers-color-scheme: light) {
+            svg, .chart-bars .entry { color: #485874 }
+            h2, h3 { color: #345697 }
+          }
+          """
+          svg = svg.replace("</style>", css + "</style>", 1)
+          svg = svg.replace(f'height="{height}"', f'height="{height+12}"', 1)
+          ElementTree.fromstring(svg)
+          Path("dist/metrics.svg").write_text(svg)
+          PY
           for image in dist/{snake,snake-dark,metrics}.svg; do
             test -s "$image" && grep -q '<svg' "$image" || exit 1
           done
