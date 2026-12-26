@@ -1,8 +1,11 @@
 <img src="./images/Horizon.png" width="100%" alt="Hi, Dreamweaver · Horizon">
 
-<img src="./images/dawn.svg" width="100%" alt="JiomLan · Interactive Learning &amp; HCI &amp; Agentic System">
+<img src="./images/orbit.svg" width="100%" alt="JiomLan · Interactive Learning &amp; HCI &amp; Agentic System">
 
-你好，我是 **JiomLan**。我做 AI 研究工具，也喜欢把数学和计算机课上的问题做成可以动手试的实验。
+<p align="center">
+  Hi, I'm <strong>JiomLan</strong>.<br>
+  I dream of a world where anyone can follow a question to the edge of what we know and take us one step further.
+</p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/youcharamahua/youcharamahua/refs/heads/widgets/snake-dark.svg">
@@ -10,5 +13,5 @@
 </picture>
 
 <p align="center">
-  <img alt="GitHub Metrics · 公开仓库的主要语言和近 30 天的公开推送时段" src="https://raw.githubusercontent.com/youcharamahua/youcharamahua/refs/heads/widgets/metrics.svg">
+  <img alt="GitHub Metrics · 公开仓库的主要语言和近 30 天的公开推送时段" src="https://raw.githubusercontent.com/youcharamahua/youcharamahua/widgets/metrics.svg?theme=adaptive">
 </p>
