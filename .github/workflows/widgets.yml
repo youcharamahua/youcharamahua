@@ -26,31 +26,37 @@ jobs:
           outputs: |
             dist/snake.svg?color_snake=#e5683f&color_dots=#ebedf3,#c6d7f9,#91a8e4,#637bc7,#42488e
             dist/snake-dark.svg?palette=github-dark&color_snake=#ffbf88&color_dots=#191f32,#30426b,#546aab,#8d9cdf,#c8ccff
-      - name: Render public profile metrics
-        uses: lowlighter/metrics@65836723097537a54cd8eb90f61839426b4266b6
-        with:
-          token: ${{ github.token }}
-          user: ${{ github.repository_owner }}
-          filename: metrics.svg
-          output_action: none
-          base: repositories, activity
-          config_timezone: Asia/Shanghai
-          config_display: large
-          plugin_languages: yes
-          plugin_languages_limit: 6
-          plugin_languages_sections: most-used
-          plugin_habits: yes
-          plugin_habits_charts: yes
-          plugin_habits_facts: no
-          plugin_habits_days: 30
-          plugin_habits_from: 200
-          plugins_errors_fatal: yes
-          retries: 2
-          retries_delay: 8
-          clean_workflows: no
+      - name: Render GitHub Metrics from public activity
+        env:
+          INPUT_USER: ${{ github.repository_owner }}
+          INPUT_TOKEN: ${{ github.token }}
+        run: |
+          # Pin the upstream lowlighter/metrics 3.34 image, including its dependencies.
+          image=ghcr.io/lowlighter/metrics@sha256:b8013996b12be3ea049fad2e18db6b31083575a197e43ed63a690a094b9164fb
+          mkdir -p renders
+          docker run --init --rm -i -v "$PWD/renders:/renders" \
+            -e GITHUB_REPOSITORY -e GITHUB_ACTIONS -e GITHUB_RUN_ID -e GITHUB_SHA \
+            -e INPUT_USER -e INPUT_TOKEN -e INPUT_COMMITTER_TOKEN="$INPUT_TOKEN" \
+            -e INPUT_FILENAME=metrics.svg -e INPUT_OUTPUT_ACTION=none \
+            -e INPUT_BASE=activity,repositories -e INPUT_CONFIG_DISPLAY=large \
+            -e INPUT_CONFIG_TIMEZONE=Asia/Shanghai -e TZ=Asia/Shanghai \
+            -e INPUT_PLUGIN_LANGUAGES=yes -e INPUT_PLUGIN_LANGUAGES_LIMIT=6 \
+            -e INPUT_PLUGIN_LANGUAGES_SECTIONS=most-used \
+            -e INPUT_PLUGIN_HABITS=yes -e INPUT_PLUGIN_HABITS_CHARTS=yes \
+            -e INPUT_PLUGIN_HABITS_FACTS=no -e INPUT_PLUGIN_HABITS_DAYS=30 \
+            -e INPUT_PLUGIN_HABITS_FROM=200 -e INPUT_PLUGINS_ERRORS_FATAL=yes \
+            -e INPUT_CLEAN_WORKFLOWS=no -e INPUT_RETRIES=2 -e INPUT_RETRIES_DELAY=5 \
+            --entrypoint bash "$image" -se <<'METRICS'
+          # Push events still provide timestamps, but no longer include commit arrays.
+          sed -i 's/=> payload.commits)/=> payload.commits ?? [])/' source/plugins/habits/index.mjs
+          # Exclude deployment fields that are unavailable to a public read-only token.
+          sed -i '/^ *deployments {/,/^ *}/d; /^ *environments {/,/^ *}/d' source/plugins/base/queries/repositories.graphql
+          sed -i '/failed to retrieve .*repositories after/i\            console.warn(error.message)' source/plugins/base/index.mjs
+          exec node /metrics/source/app/action/index.mjs
+          METRICS
       - name: Collect the three generated images
         run: |
-          cp /metrics_renders/metrics.svg dist/metrics.svg
+          cp renders/metrics.svg dist/metrics.svg
           for image in dist/{snake,snake-dark,metrics}.svg; do
             test -s "$image" && grep -q '<svg' "$image" || exit 1
           done
