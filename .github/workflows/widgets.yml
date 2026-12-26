@@ -47,6 +47,11 @@ jobs:
             -e INPUT_PLUGIN_HABITS_FROM=200 -e INPUT_PLUGINS_ERRORS_FATAL=yes \
             -e INPUT_CLEAN_WORKFLOWS=no -e INPUT_RETRIES=2 -e INPUT_RETRIES_DELAY=5 \
             --entrypoint bash "$image" -se <<'METRICS'
+          # Reproduce the defaults declared by the official composite action.
+          while read -r key; do
+            if [[ ! -v "$key" ]]; then export "$key=%3Cdefault-value%3E"; fi
+          done < <(awk '/^  [a-z_0-9]+:$/ {key=toupper(substr($1,1,length($1)-1))} /default: <default-value>/ {print "INPUT_" key}' action.yml)
+          export INPUT_USE_PREBUILT_IMAGE=yes INPUT_USE_MOCKED_DATA=no INPUT_CONFIG_OUTPUT=svg INPUT_TEMPLATE=classic
           # Push events still provide timestamps, but no longer include commit arrays.
           sed -i 's/=> payload.commits)/=> payload.commits ?? [])/' source/plugins/habits/index.mjs
           # Exclude deployment fields that are unavailable to a public read-only token.
