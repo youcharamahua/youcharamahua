@@ -9,7 +9,7 @@ on:
 
 concurrency:
   group: profile-widgets
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -45,6 +45,8 @@ jobs:
           plugin_habits_days: 30
           plugin_habits_from: 200
           plugins_errors_fatal: yes
+          retries: 2
+          retries_delay: 8
           clean_workflows: no
       - name: Collect the three generated images
         run: |
