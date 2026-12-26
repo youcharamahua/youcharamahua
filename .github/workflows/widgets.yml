@@ -62,7 +62,7 @@ jobs:
           export async function publicRepos(login) {
             const get = async path => {
               const res = await fetch('https://api.github.com/' + path, {
-                headers: {'User-Agent':'github-profile-metrics'}, redirect:'error'
+                headers: {'User-Agent':'github-profile-metrics', Authorization:'Bearer '+process.env.INPUT_TOKEN}, redirect:'error'
               })
               if (!res.ok) throw Error('Public GitHub data unavailable: ' + res.status)
               return res.json()
@@ -82,7 +82,7 @@ jobs:
               }
               if (list.length < 100) break
             }
-            if (!nodes.some(r => r.languages.edges.length)) throw Error('No public language data')
+            if (nodes.length < 2 || !nodes.some(r => r.languages.edges.length)) throw Error('No public language data')
             console.log('Public repositories:',nodes.length)
             return nodes
           }
